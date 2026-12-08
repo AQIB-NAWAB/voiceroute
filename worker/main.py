@@ -331,25 +331,64 @@ async def _monitor_inbound_audio(
             await telemetry.publish(snap.to_event())
 
 
+def _parse_json_metadata(raw: str | None) -> dict[str, Any]:
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def _agent_id_from_room_name(room_name: str) -> str | None:
+    """Extract agent_id from VoiceRoute room naming pattern `vr[-out]-<agent_id>-<hex6>`."""
+    name = (room_name or "").strip()
+    if name.startswith("vr-out-"):
+        body = name[len("vr-out-") :]
+    elif name.startswith("vr-"):
+        body = name[len("vr-") :]
+    else:
+        return None
+    parts = body.rsplit("-", 1)
+    if len(parts) == 2 and len(parts[1]) >= 4 and parts[0]:
+        return parts[0]
+    return None
+
+
 async def entrypoint(ctx: JobContext) -> None:
     """LiveKit worker entrypoint for both WebRTC browser sessions and SIP PSTN calls."""
     tracer = init_otel_tracer()
     await ctx.connect()
 
-    # Parse room metadata (agent_id, overrides, outbound AMD flag, carrier info)
-    room_meta: dict[str, Any] = {}
-    if ctx.room.metadata:
+    # Collect metadata from room, job dispatch, and caller participant (signed in JWT)
+    room_meta: dict[str, Any] = _parse_json_metadata(getattr(ctx.room, "metadata", None))
+    if not room_meta:
+        job = getattr(ctx, "job", None)
+        room_meta = _parse_json_metadata(getattr(job, "metadata", None) if job else None)
+    if not room_meta:
+        # Wait briefly for the caller participant whose JWT carries full agent_id + overrides
         try:
-            room_meta = json.loads(ctx.room.metadata)
-        except json.JSONDecodeError:
-            room_meta = {}
+            participant = await asyncio.wait_for(ctx.wait_for_participant(), timeout=5.0)
+            room_meta = _parse_json_metadata(getattr(participant, "metadata", None))
+        except Exception:
+            logger.debug("Participant metadata unavailable within 5s; falling back to room name")
 
+    resolved_agent_id = room_meta.get("agent_id") or _agent_id_from_room_name(ctx.room.name)
     call_id = room_meta.get("call_id") or f"call-{uuid.uuid4().hex[:10]}"
     base_config = resolve_agent_config(
-        agent_id=room_meta.get("agent_id"),
+        agent_id=resolved_agent_id,
         inbound_did=room_meta.get("inbound_did"),
     )
     config = base_config.with_overrides(room_meta.get("overrides"))
+    logger.info(
+        "Resolved agent=%s (%s) mode=%s room=%s call_id=%s",
+        config.agent_id,
+        config.display_name,
+        config.mode,
+        ctx.room.name,
+        call_id,
+    )
 
     redis_client = await _create_redis_client()
     api_base_url = os.environ.get("API_BASE_URL", "http://localhost:8000")
@@ -801,7 +840,8 @@ async def entrypoint(ctx: JobContext) -> None:
 
     await session.start(room=ctx.room, agent=agent)
 
-    if not config.telephony.amd_enabled:
+    # Always greet immediately on browser WebRTC calls; only wait for AMD on real PSTN outbound legs
+    if not config.telephony.amd_enabled or telephony_channel == "webrtc":
         if config.mode in ("gemini_live", "openai_realtime"):
             await session.generate_reply(
                 instructions=(

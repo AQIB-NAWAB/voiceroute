@@ -221,7 +221,8 @@ async def create_token(req: TokenRequest, request: Request) -> dict[str, Any]:
 
         # Ensure room metadata is attached so the worker resolves the selected YAML + overrides
         try:
-            lk = lkapi.LiveKitAPI(livekit_url, api_key, api_secret)
+            lk_http_url = livekit_url.replace("wss://", "https://").replace("ws://", "http://")
+            lk = lkapi.LiveKitAPI(lk_http_url, api_key, api_secret)
             try:
                 await lk.room.create_room(
                     lkapi.CreateRoomRequest(
@@ -233,8 +234,8 @@ async def create_token(req: TokenRequest, request: Request) -> dict[str, Any]:
                 )
             finally:
                 await lk.aclose()
-        except Exception:
-            logger.debug("Pre-creating LiveKit room skipped; token metadata still attached")
+        except Exception as exc:
+            logger.warning("Pre-creating LiveKit room failed (%s); participant JWT metadata will be used", exc)
 
         grant = lkapi.VideoGrants(
             room_join=True,

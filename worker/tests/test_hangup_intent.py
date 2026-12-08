@@ -2,7 +2,12 @@
 
 import pytest
 
-from worker.main import detect_assistant_farewell, detect_user_hangup_intent
+from worker.config import resolve_agent_config
+from worker.main import (
+    _agent_id_from_room_name,
+    detect_assistant_farewell,
+    detect_user_hangup_intent,
+)
 
 
 @pytest.mark.parametrize(
@@ -53,3 +58,22 @@ def test_detect_user_hangup_intent_avoids_false_positives(utterance: str) -> Non
 )
 def test_detect_assistant_farewell(reply: str, expected: bool) -> None:
     assert detect_assistant_farewell(reply) is expected
+
+
+@pytest.mark.parametrize(
+    "room_name,expected_agent_id",
+    [
+        ("vr-apex-outbound-qualifier-9268a5", "apex-outbound-qualifier"),
+        ("vr-summit-hvac-dispatch-a1b2c3", "summit-hvac-dispatch"),
+        ("vr-pulsecare-medical-intake-ff0011", "pulsecare-medical-intake"),
+        ("vr-skyline-realty-concierge-123456", "skyline-realty-concierge"),
+        ("vr-out-apex-outbound-qualifier-9268a5", "apex-outbound-qualifier"),
+    ],
+)
+def test_agent_id_extracted_from_room_name_resolves_correct_config(
+    room_name: str, expected_agent_id: str
+) -> None:
+    extracted = _agent_id_from_room_name(room_name)
+    assert extracted == expected_agent_id
+    cfg = resolve_agent_config(agent_id=extracted)
+    assert cfg.agent_id == expected_agent_id
