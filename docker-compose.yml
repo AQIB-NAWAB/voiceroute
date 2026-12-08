@@ -1,0 +1,95 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: voiceroute-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: voiceroute
+      POSTGRES_PASSWORD: voiceroute
+      POSTGRES_DB: voiceroute
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U voiceroute -d voiceroute"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: voiceroute-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.python
+    container_name: voiceroute-api
+    restart: unless-stopped
+    command: ["uv", "run", "uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://voiceroute:voiceroute@postgres:5432/voiceroute
+      REDIS_URL: redis://redis:6379/0
+      CALENDAR_API_URL: http://api:8000/api/mock-crm
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.python
+    container_name: voiceroute-worker
+    restart: unless-stopped
+    command: ["uv", "run", "python", "-m", "worker.main", "start"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://voiceroute:voiceroute@postgres:5432/voiceroute
+      REDIS_URL: redis://redis:6379/0
+      API_BASE_URL: http://api:8000
+      CALENDAR_API_URL: http://api:8000/api/mock-crm
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: voiceroute-web
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+  redis_data:

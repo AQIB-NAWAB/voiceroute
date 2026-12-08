@@ -1,0 +1,65 @@
+[project]
+name = "voiceroute"
+version = "0.1.0"
+description = "Self-hosted SIP + LiveKit Voice AI call router with swappable STT/LLM/TTS pipelines, warm transfers, AMD/DTMF, idempotent CRM webhooks, and live millisecond latency & cost debugger."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+    "pyyaml>=6.0.2",
+    "httpx>=0.28.0",
+    "redis>=5.2.0",
+    "asyncpg>=0.30.0",
+    "numpy>=2.1.0",
+    "livekit>=0.20.0",
+    "livekit-api>=0.8.0",
+    "livekit-agents>=1.0.0",
+    "livekit-plugins-silero>=1.0.0",
+    "livekit-plugins-deepgram>=1.0.0",
+    "livekit-plugins-openai>=1.0.0",
+    "livekit-plugins-google>=1.0.0",
+    "livekit-plugins-cartesia>=1.0.0",
+    "opentelemetry-api>=1.29.0",
+    "opentelemetry-sdk>=1.29.0",
+    "opentelemetry-exporter-otlp>=1.29.0",
+    "python-dotenv>=1.0.1",
+]
+
+[project.optional-dependencies]
+anthropic = ["livekit-plugins-anthropic>=1.0.0"]
+elevenlabs = ["livekit-plugins-elevenlabs>=1.0.0"]
+all-providers = [
+    "livekit-plugins-anthropic>=1.0.0",
+    "livekit-plugins-elevenlabs>=1.0.0",
+]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "ruff>=0.8.0",
+    "fakeredis>=2.26.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["worker/tests", "api/tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "ruff>=0.8.0",
+    "fakeredis>=2.26.0",
+]

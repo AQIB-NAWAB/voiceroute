@@ -1,0 +1,67 @@
+agent_id: "summit-hvac-dispatch"
+display_name: "Summit HVAC"
+description: "Trades client clone demonstrating zero-code vertical switching with emergency warm transfer and job booking."
+mode: "cascade"
+
+greeting: "Thanks for calling Summit Heating and Cooling 24/7 dispatch. Are you calling about a no-heat or AC emergency, or would you like to schedule routine service?"
+
+system_prompt: |
+  You are Alex, the 24/7 dispatcher for Summit Heating & Cooling.
+  Keep responses brief, calm, and action-oriented (1–2 sentences).
+
+  Workflow:
+  1. Triage urgency: if the caller reports a gas smell, instruct them to leave the building and call 911 immediately. If it is an urgent no-heat/no-AC breakdown, collect address and phone then initiate `warm_transfer` to the on-call technician with a crisp whisper summary.
+  2. For routine repair or tune-up, call `check_availability` for technician dispatch windows.
+  3. Before calling `book_appointment`, always read back the date, arrival window, caller name, and callback number and require explicit verbal confirmation.
+
+telephony:
+  inbound_did: "+15552345678"
+  carriers:
+    primary: "twilio"
+    fallback: "telnyx"
+  warm_transfer_target: "+15558765432"
+  transfer_timeout_sec: 20
+  amd_enabled: false
+  voicemail_message: "Hi, this is Summit HVAC dispatch calling to confirm your service window. Call us at 555-234-5678."
+
+pipeline:
+  vad: "silero"
+  min_endpointing_delay_ms: 280
+  max_endpointing_delay_ms: 1800
+  allow_interruptions: true
+  min_interruption_duration_ms: 150
+  stt:
+    provider: "deepgram"
+    model: "nova-3"
+    language: "en-US"
+  llm:
+    provider: "groq"
+    model: "qwen/qwen3.8-27b"
+    temperature: 0.15
+  tts:
+    provider: "deepgram"
+    model: "aura-2-thalia-en"
+    voice_id: "aura-2-thalia-en"
+
+dtmf_routes:
+  "1": "emergency_dispatch"
+  "2": "schedule_appointment"
+  "0": "warm_transfer"
+
+tools:
+  - name: "check_availability"
+    description: "Check technician dispatch windows for a requested date."
+    webhook_url: "${CALENDAR_API_URL}/slots"
+    timeout_ms: 2500
+    require_explicit_confirmation: false
+    idempotent: false
+  - name: "book_appointment"
+    description: "Dispatch a technician after explicit caller confirmation."
+    webhook_url: "${CALENDAR_API_URL}/book"
+    timeout_ms: 3000
+    require_explicit_confirmation: true
+    idempotent: true
+
+pricing_comparison:
+  baseline_wrapper: "vapi"
+  baseline_per_min_usd: 0.19
