@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from api.calendar_provider import normalize_spoken_email
 from api.main import app, calendar_service
 
 
@@ -120,3 +121,17 @@ def test_calls_history_and_internal_persistence() -> None:
         detail = client.get("/api/calls/call-pytest-001")
         assert detail.status_code == 200
         assert detail.json()["turns"][0]["total_turn_ms"] == 660.0
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("sarah at acme dot io", "sarah@acme.io"),
+        ("Aqib.Nawab@gmail.com", "aqib.nawab@gmail.com"),
+        ("john underscore doe at outlook dot com.", "john_doe@outlook.com"),
+        ("not an email", ""),
+        ("", ""),
+    ],
+)
+def test_normalize_spoken_email(raw: str, expected: str) -> None:
+    assert normalize_spoken_email(raw) == expected

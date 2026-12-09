@@ -114,6 +114,7 @@ export interface CalendarBooking {
   service: string;
   caller_name: string;
   caller_phone: string;
+  caller_email?: string;
   status: string;
   calendar_provider?: string;
   calendar_url?: string;

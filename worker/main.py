@@ -194,8 +194,10 @@ class VoiceRouteAgent(Agent):
 
     @function_tool(
         description=(
-            "Book an appointment ONLY after reading back date, time, caller_name, and caller_phone "
-            "and receiving explicit 'yes' confirmation from the caller (confirmed_by_caller=true)."
+            "Book an appointment ONLY after collecting date, time_slot, caller_name, caller_phone, "
+            "and caller_email (ask for their email so we can send the calendar invite; optional if "
+            "they prefer to skip), reading all details back, and receiving explicit 'yes' "
+            "confirmation from the caller (confirmed_by_caller=true)."
         )
     )
     async def book_appointment(
@@ -204,6 +206,7 @@ class VoiceRouteAgent(Agent):
         time_slot: str,
         caller_name: str,
         caller_phone: str,
+        caller_email: str = "",
         service: str = "General Appointment",
         confirmed_by_caller: bool = False,
     ) -> str:
@@ -235,6 +238,7 @@ class VoiceRouteAgent(Agent):
                 "time": time_slot,
                 "caller_name": caller_name,
                 "caller_phone": caller_phone,
+                "caller_email": caller_email,
                 "service": service,
                 "confirmed_by_caller": confirmed_by_caller,
             },

@@ -433,7 +433,8 @@ export default function CallDiagnosticsPage() {
                         {bk.service} — {bk.caller_name}
                       </div>
                       <div className="mt-0.5 font-mono text-[11px] text-zinc-500">
-                        {bk.date} at {bk.time} · {bk.caller_phone} · {bk.booking_id}
+                        {bk.date} at {bk.time} · {bk.caller_phone}
+                        {bk.caller_email ? ` · ${bk.caller_email}` : ""} · {bk.booking_id}
                       </div>
                     </div>
                   </div>

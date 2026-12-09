@@ -485,6 +485,7 @@ async def mock_crm_book(req: MockCRMBookRequest, request: Request) -> dict[str, 
         time_str=str(args.get("time", "02:30 PM")),
         caller_name=str(args.get("caller_name", "Caller")),
         caller_phone=str(args.get("caller_phone", "+15550192")),
+        caller_email=str(args.get("caller_email", "")),
         service=str(args.get("service", "General Appointment")),
     )
 

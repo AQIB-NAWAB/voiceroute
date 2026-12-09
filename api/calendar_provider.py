@@ -79,6 +79,23 @@ def parse_local_slot(date_str: str, time_str: str, tz_name: str) -> datetime:
     return datetime.combine(parsed_date, parsed_time, tzinfo=tz)
 
 
+_EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
+
+
+def normalize_spoken_email(raw: str | None) -> str:
+    """Normalize spoken or typed email addresses (e.g. 'john at gmail dot com' -> 'john@gmail.com')."""
+    text = (raw or "").strip().lower()
+    if not text:
+        return ""
+    text = re.sub(r"\s+at\s+", "@", text)
+    text = re.sub(r"\s+dot\s+", ".", text)
+    text = re.sub(r"\s+underscore\s+", "_", text)
+    text = re.sub(r"\s+(dash|hyphen)\s+", "-", text)
+    text = re.sub(r"\s+", "", text)
+    text = text.strip(".,;:<>\"'")
+    return text if _EMAIL_REGEX.match(text) else ""
+
+
 def format_slot_label(dt: datetime) -> str:
     """Format an aware datetime into clean 12-hour slot text like '10:30 AM'."""
     return dt.strftime("%I:%M %p")
@@ -396,6 +413,7 @@ class CalendarService:
         time_str: str,
         caller_name: str,
         caller_phone: str,
+        caller_email: str = "",
         service: str,
     ) -> dict[str, Any]:
         event_type_id = self.calcom_event_type_id
@@ -410,9 +428,10 @@ class CalendarService:
             local_dt.astimezone(UTC).isoformat().replace("+00:00", "Z"),
         )
 
+        resolved_email = normalize_spoken_email(caller_email) or self.default_email
         attendee: dict[str, Any] = {
             "name": caller_name or "VoiceRoute Caller",
-            "email": self.default_email,
+            "email": resolved_email,
             "timeZone": self.timezone,
         }
         digits = re.sub(r"[^\d+]", "", caller_phone or "")
@@ -481,13 +500,14 @@ class CalendarService:
             "service": service,
             "caller_name": caller_name,
             "caller_phone": caller_phone,
+            "caller_email": resolved_email,
             "status": "confirmed",
             "deduplicated": False,
             "calendar_provider": "calcom",
             "calendar_url": cal_url,
             "message": (
-                f"Confirmed {service} for {caller_name} on {iso_date} at {label} "
-                f"and added to your calendar. Confirmation code {uid}."
+                f"Confirmed {service} for {caller_name} on {iso_date} at {label}. "
+                f"Calendar invite sent to {resolved_email}. Confirmation code {uid}."
             ),
         }
         return record
@@ -644,6 +664,7 @@ class CalendarService:
         time_str: str,
         caller_name: str,
         caller_phone: str,
+        caller_email: str = "",
         service: str,
     ) -> dict[str, Any]:
         slot_start = parse_local_slot(date_str, time_str, self.timezone)
@@ -661,12 +682,14 @@ class CalendarService:
             }
 
         booking_id = f"GC-{uuid.uuid4().hex[:8].upper()}"
-        event_body = {
+        clean_email = normalize_spoken_email(caller_email)
+        event_body: dict[str, Any] = {
             "summary": f"{service} — {caller_name}",
             "description": (
                 f"Scheduled automatically via VoiceRoute AI\n"
                 f"Caller: {caller_name}\n"
                 f"Phone: {caller_phone}\n"
+                f"Email: {clean_email or 'N/A'}\n"
                 f"Call ID: {call_id}\n"
                 f"Confirmation: {booking_id}"
             ),
@@ -681,6 +704,8 @@ class CalendarService:
                 }
             },
         }
+        if clean_email:
+            event_body["attendees"] = [{"email": clean_email, "displayName": caller_name}]
 
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(
@@ -746,6 +771,7 @@ class CalendarService:
         time_str: str,
         caller_name: str,
         caller_phone: str,
+        caller_email: str = "",
         service: str = "General Appointment",
     ) -> dict[str, Any]:
         if idempotency_key in self._idempotency_cache:
@@ -766,6 +792,7 @@ class CalendarService:
                 time_str=time_str,
                 caller_name=caller_name,
                 caller_phone=caller_phone,
+                caller_email=caller_email,
                 service=service,
             )
         elif provider == "google":
@@ -776,6 +803,7 @@ class CalendarService:
                 time_str=time_str,
                 caller_name=caller_name,
                 caller_phone=caller_phone,
+                caller_email=caller_email,
                 service=service,
             )
         else:
@@ -786,6 +814,7 @@ class CalendarService:
                 time_str=time_str,
                 caller_name=caller_name,
                 caller_phone=caller_phone,
+                caller_email=normalize_spoken_email(caller_email),
                 service=service,
             )
             result["calendar_provider"] = "sandbox"

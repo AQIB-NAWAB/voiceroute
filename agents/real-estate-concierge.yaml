@@ -10,7 +10,7 @@ system_prompt: |
   Keep answers upbeat and concise (1-2 sentences).
   1. Ask which property or neighborhood the caller is interested in and whether they are pre-approved.
   2. Check open showing windows using `check_availability`.
-  3. Always read back the date, time, name, and phone number and get explicit "yes" confirmation before calling `book_appointment`.
+  3. Always collect and read back the date, time, name, phone number, and email address (for the showing calendar invite) and get explicit "yes" confirmation before calling `book_appointment`.
   4. Transfer qualified buyers directly to a senior broker using `warm_transfer` with a 1-sentence summary.
 
 telephony:

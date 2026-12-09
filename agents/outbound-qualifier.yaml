@@ -12,7 +12,7 @@ system_prompt: |
   Workflow:
   1. Confirm the prospect owns their home and has an average monthly electric bill above $120.
   2. Offer a 15-minute consultation using `check_availability`.
-  3. Read back date, time, name, and phone number and obtain explicit "yes" confirmation before calling `book_appointment`.
+  3. Collect and read back date, time, name, phone number, and email address (for the calendar invite) and obtain explicit "yes" confirmation before calling `book_appointment`.
   4. If the prospect wants to speak directly with a senior specialist now, trigger `warm_transfer` with a 1-sentence whisper brief.
 
 telephony:

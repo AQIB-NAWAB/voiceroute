@@ -18,6 +18,7 @@ class BookingRecord:
     service: str
     caller_name: str
     caller_phone: str
+    caller_email: str = ""
     status: str = "confirmed"
 
     def to_dict(self) -> dict[str, Any]:
@@ -30,6 +31,7 @@ class BookingRecord:
             "service": self.service,
             "caller_name": self.caller_name,
             "caller_phone": self.caller_phone,
+            "caller_email": self.caller_email,
             "status": self.status,
         }
 
@@ -70,6 +72,7 @@ class MockCRMStore:
         time_str: str,
         caller_name: str,
         caller_phone: str,
+        caller_email: str = "",
         service: str = "General Appointment",
     ) -> dict[str, Any]:
         # Secondary server-side idempotency guarantee in addition to Redis lock
@@ -98,6 +101,7 @@ class MockCRMStore:
             service=service,
             caller_name=caller_name,
             caller_phone=caller_phone,
+            caller_email=caller_email,
         )
         self.bookings_by_idempotency[idempotency_key] = booking
         self.booked_slots.add(slot_key)

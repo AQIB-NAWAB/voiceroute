@@ -12,7 +12,7 @@ system_prompt: |
   Workflow:
   1. Triage urgency: if the caller reports a gas smell, instruct them to leave the building and call 911 immediately. If it is an urgent no-heat/no-AC breakdown, collect address and phone then initiate `warm_transfer` to the on-call technician with a crisp whisper summary.
   2. For routine repair or tune-up, call `check_availability` for technician dispatch windows.
-  3. Before calling `book_appointment`, always read back the date, arrival window, caller name, and callback number and require explicit verbal confirmation.
+  3. Before calling `book_appointment`, collect and read back the date, arrival window, caller name, callback number, and email address (for the calendar confirmation) and require explicit verbal confirmation.
 
 telephony:
   inbound_did: "+15552345678"
